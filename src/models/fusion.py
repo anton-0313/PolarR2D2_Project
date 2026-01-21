@@ -120,12 +120,12 @@ class TripleHeadDecoder(nn.Module):
         final_score = self.fusion(H, R, suppress_mask)
 
         # 根据 GEMINI_REPLY.md 接口契约要求
-        # 必须包含: detection_scores, quality_map, descriptors, suppress_mask
+        # 必须包含: detection_scores, quality_map, descriptors, mask_supp
         return {
             'detection_scores': H,           # 原始几何响应
             'quality_map': 1.0 - suppress_mask,  # 物理指导热图（核心交付物）
             'descriptors': D,                # 描述子
-            'suppress_mask': suppress_mask,  # 内部 Loss 用
+            'mask_supp': suppress_mask,      # M_supp 用于 Loss 惩罚（CLAUDE.md 要求）
             # 保留旧键名以兼容现有代码
             'detection': H,
             'reliability': R,

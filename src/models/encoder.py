@@ -104,6 +104,9 @@ class ParallelGatingModule(nn.Module):
             nn.Sigmoid()
         )
 
+        # 偏振特征对齐层 (64 -> 256 通道)
+        self.polar_align = nn.Conv2d(64, 256, kernel_size=1)
+
     def forward(self, intensity_feat: torch.Tensor, polar_feat: torch.Tensor, stokes_raw: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         并行生成双重掩膜并应用门控
@@ -151,8 +154,19 @@ class ParallelGatingModule(nn.Module):
             mode='nearest'
         )  # (B, 1, H/8, W/8)
 
-        # 并行门控融合: F_fused = F_int * (1 - M_supp) + F_pol_transformed * M_enh
-        # 这里简化为: F_fused = F_int * (1 - M_supp)
-        gated_feat = intensity_feat * (1.0 - suppress_mask)
+        # 对齐偏振特征到强度特征的分辨率和通道数
+        # 下采样到 H/8, W/8
+        polar_feat_down = F.interpolate(
+            polar_feat,
+            size=intensity_feat.shape[2:],
+            mode='bilinear',
+            align_corners=False
+        )  # (B, 64, H/8, W/8)
+
+        # 通道对齐：64 -> 256 (使用可学习的 1x1 卷积)
+        polar_feat_aligned = self.polar_align(polar_feat_down)  # (B, 256, H/8, W/8)
+
+        # 完整的并行门控融合: F_fused = F_int * (1 - M_supp) + F_pol * M_enh
+        gated_feat = intensity_feat * (1.0 - suppress_mask) + polar_feat_aligned * enhance_mask
 
         return gated_feat, suppress_mask

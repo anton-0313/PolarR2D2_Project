@@ -74,3 +74,4 @@ class PolarR2D2V2(nn.Module):
     def set_epoch(self, epoch: int) -> None:
         """训练时更新epoch (用于warm-up融合策略)"""
         self.decoder.set_epoch(epoch)
+# Reviewed by Claude
